@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const revealNodes=[...document.querySelectorAll('[data-reveal]')];
 if(!reduced.matches&&'IntersectionObserver' in window){
@@ -16,8 +16,17 @@ const dialog=document.querySelector('#media-dialog');
 const dialogImage=document.querySelector('#media-image');
 const dialogTitle=document.querySelector('#media-title');
 let previousFocus=null;
+let motionPaused=false;
+const motionToggle=document.querySelector('#motion-toggle');
+const motionImages=[...document.querySelectorAll('picture img')].map(img=>({img,animated:img.getAttribute('src'),still:img.parentElement.querySelector('source')?.getAttribute('srcset')})).filter(item=>item.still);
+motionToggle.addEventListener('click',()=>{
+  motionPaused=!motionPaused;
+  motionToggle.setAttribute('aria-pressed',String(motionPaused));
+  motionToggle.textContent=motionPaused?'Retomar demonstrações':'Pausar demonstrações';
+  for(const item of motionImages)item.img.src=motionPaused?item.still:item.animated;
+});
 function openMedia(button){
-  const file=reduced.matches&&button.dataset.static?button.dataset.static:button.dataset.media;
+  const file=(reduced.matches||motionPaused)&&button.dataset.static?button.dataset.static:button.dataset.media;
   if(!file||!file.startsWith('assets/'))return;
   previousFocus=button;
   dialogTitle.textContent=button.dataset.caption||'Demonstração';
@@ -40,7 +49,7 @@ dialog.addEventListener('close',()=>{
 const rail=document.querySelector('#carousel');
 const originals=[...rail.children];
 let cycle=0, visible=false, hovering=false, focused=false, manualPause=false, dragging=false, dragMoved=false, last=0, manualUntil=0;
-let dragStart=0,dragScroll=0;
+let dragStart=0,dragScroll=0,scrollRemainder=0;
 function measure(){cycle=originals.length>1?originals.at(-1).offsetLeft-originals[0].offsetLeft+originals.at(-1).offsetWidth+16:rail.scrollWidth;}
 for(const original of originals){
   const clone=original.cloneNode(true);
@@ -57,7 +66,10 @@ function tick(now){
   const elapsed=last?Math.min(now-last,40):0;
   last=now;
   if(visible&&!reduced.matches&&!hovering&&!focused&&!manualPause&&!dragging&&!dialog.open&&now>manualUntil&&cycle>0){
-    rail.scrollLeft+=elapsed*.045;
+    const distance=elapsed*.057+scrollRemainder;
+    const pixels=Math.floor(distance);
+    scrollRemainder=distance-pixels;
+    rail.scrollLeft+=pixels;
     if(rail.scrollLeft>=cycle)rail.scrollLeft-=cycle;
   }
   requestAnimationFrame(tick);
@@ -104,8 +116,8 @@ function endDrag(event){
   if(rail.hasPointerCapture(event.pointerId))rail.releasePointerCapture(event.pointerId);
   setTimeout(()=>{dragMoved=false;},50);
 }
-rail.addEventListener('pointerup',endDrag);
-rail.addEventListener('pointercancel',endDrag);
+window.addEventListener('pointerup',endDrag);
+window.addEventListener('pointercancel',endDrag);
 document.querySelectorAll('.faq details').forEach(details=>{
   details.addEventListener('toggle',()=>{
     if(details.open)for(const other of document.querySelectorAll('.faq details[open]'))if(other!==details)other.open=false;
