@@ -1,0 +1,6 @@
+evidencias/
+copy-final.json
+copy.md
+build-page.cjs
+*.log
+.env*
