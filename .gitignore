@@ -4,3 +4,4 @@ copy.md
 build-page.cjs
 *.log
 .env*
+copy-v3.json

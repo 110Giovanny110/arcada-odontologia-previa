@@ -3,14 +3,32 @@ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const revealNodes=[...document.querySelectorAll('[data-reveal]')];
 if(!reduced.matches&&'IntersectionObserver' in window){
   document.documentElement.classList.add('motion-ready');
+  const pending=new Set(revealNodes);
+  const show=node=>{
+    if(!pending.delete(node))return;
+    node.classList.remove('pending');
+    node.classList.add('shown');
+    observer.unobserve(node);
+  };
   const observer=new IntersectionObserver(entries=>{
-    for(const entry of entries)if(entry.isIntersecting){
-      entry.target.classList.remove('pending');
-      entry.target.classList.add('shown');
-      observer.unobserve(entry.target);
-    }
-  },{threshold:.06});
+    for(const entry of entries)if(entry.isIntersecting)show(entry.target);
+  },{threshold:0,rootMargin:'100px 0px'});
   for(const node of revealNodes){node.classList.add('pending');observer.observe(node);}
+  let scheduled=false;
+  const checkVisible=()=>{
+    scheduled=false;
+    for(const node of pending){
+      const rect=node.getBoundingClientRect();
+      if(rect.bottom>=-100&&rect.top<=innerHeight+100)show(node);
+    }
+  };
+  const onScroll=()=>{
+    if(scheduled||!pending.size)return;
+    scheduled=true;requestAnimationFrame(checkVisible);
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('resize',onScroll,{passive:true});
+  onScroll();
 }
 const dialog=document.querySelector('#media-dialog');
 const dialogImage=document.querySelector('#media-image');
@@ -21,6 +39,7 @@ const motionToggle=document.querySelector('#motion-toggle');
 const motionImages=[...document.querySelectorAll('picture img')].map(img=>({img,animated:img.getAttribute('src'),still:img.parentElement.querySelector('source')?.getAttribute('srcset')})).filter(item=>item.still);
 motionToggle.addEventListener('click',()=>{
   motionPaused=!motionPaused;
+  document.documentElement.classList.toggle('motion-paused',motionPaused);
   motionToggle.setAttribute('aria-pressed',String(motionPaused));
   motionToggle.textContent=motionPaused?'Retomar demonstrações':'Pausar demonstrações';
   for(const item of motionImages)item.img.src=motionPaused?item.still:item.animated;
