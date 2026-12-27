@@ -109,6 +109,7 @@ function applyMotion(){
     if(motionPaused||!clip.visible)stopClip(clip);
     else {clip.failed=false;playClip(clip);}
   }
+  if(motionPaused)document.querySelector('#modal-video').pause();
   setReveals();
 }
 function toggleMotion(){
